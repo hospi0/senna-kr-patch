@@ -31,6 +31,10 @@ def para(items,x,ind,y,P,z,W):
         for l in D.wrap(D.fixq(t),D.B,z,W,balance='tail'): 
             assert D.width(l,D.B,z)<=W,(l,D.width(l,D.B,z)); L.append((l,x+ind,y,'l')); y+=P
     return L
+def rocks(a,m):
+    "돌밭: 원문 글자·그림자에 걸친 돌은 통째로 지우고 빈 바탕(원본의 돌 없는 자리 결)으로, 안 걸친 돌은 그대로"
+    m=cv2.dilate(m.astype('u1'),np.ones((5,5),'u1'))>0; r=((a.max(2)>34)|m).astype('u1'); r=cv2.morphologyEx(r,cv2.MORPH_CLOSE,np.ones((2,2),'u1')); n,l=cv2.connectedComponents((r&~m).astype('u1'),connectivity=8); near=cv2.dilate(m.astype('u1'),np.ones((3,3),'u1'))>0
+    kill=np.isin(l,np.setdiff1d(np.unique(l[near]),[0]))|m; out=cv2.dilate(kill.astype('u1'),np.ones((3,3),'u1'))>0; keep=(r>0)&~kill; out&=~keep; dark=a[a.max(2)<20]; o=a.copy(); o[out]=np.median(dark,0); return o
 def menu():
     o={}; M=BASE['M']
     def go(k,rs,base,Ls):
@@ -52,7 +56,7 @@ def menu():
     import pages
     Q=D.load('data/q.txt'); O=json.load(open('work/O.json'))+json.load(open('work/S.json'))
     for n,y,k in (('S870102',44,0),('FCOMMENT',62,1)):
-        kk=[x for x in O if n in x][0]; a=im(kk); m=tmask(a,(36,34,290,186),150); m=cv2.dilate(m.astype('u1'),np.ones((3,3),'u1'))>0; b=pages.tex(a,m) if not k else cv2.inpaint(a,m.astype('u1'),4,cv2.INPAINT_TELEA); L=D.wrap(Q[n],D.B,14.6,236,balance='tail'); print(n,len(L)); y=y+(8*19-len(L)*19)/2*(not k); al=D.alpha([(l,42,y+i*19,'l') for i,l in enumerate(L)],D.B,14.6,224,320,sl=.2,sw=.2); o[kk]=np.round(D.over(b,al,(255,255,255),1.5,.7)).astype('u1')
+        kk=[x for x in O if n in x][0]; a=im(kk); m=tmask(a,(36,34,290,186),150); m=cv2.dilate(m.astype('u1'),np.ones((3,3),'u1'))>0; b=pages.tex(a,m) if not k else rocks(a,m); L=D.wrap(Q[n],D.B,14.6,236,balance='tail'); print(n,len(L)); y=y+(8*19-len(L)*19)/2*(not k); al=D.alpha([(l,42,y+i*19,'l') for i,l in enumerate(L)],D.B,14.6,224,320,sl=.2,sw=.2); o[kk]=np.round(D.over(b,al,(255,255,255),1.5,.7)).astype('u1')
     pickle.dump(o,open('work/kr/menu.pkl','wb')); return o
 def book():
     d=iso.Disc(); R=json.load(open('work/pageR.json')); T=D.load('data/p.txt'); S=np.stack([np.hstack(page.split(d.get(k))) for k in R]).astype(int); c=np.stack([S&31,S>>5&31,S>>10&31],3); q=np.sort(c.sum(3)*64+np.arange(len(c))[:,None,None],0)[int(len(c)*.93)]%64 if 0 else np.argsort(c.sum(3),0,kind='stable')[int(len(c)*.93)]; md=np.take_along_axis(c,q[None,...,None],0)[0].astype(float); o={}
